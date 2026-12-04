@@ -1131,6 +1131,8 @@ class DetailViewModel(
                 subdlError = null,
                 isUsingSessionOverride = sessionQueryOverride != null
             )
+            // Title picked from the picker (sdId query): drop candidates so the sheet shows the subtitle list.
+            val isPickedTitle = targetQuery.sdId != null
             when (val result = SubdlRepository.search(targetQuery)) {
                 is SubdlSearchResult.Found -> {
                     if (queryOverride != null) {
@@ -1139,7 +1141,7 @@ class DetailViewModel(
                     _uiState.value = _uiState.value.copy(
                         isSearchingSubdl = false,
                         subdlSubtitles = result.subtitles,
-                        subdlCandidates = result.candidates,
+                        subdlCandidates = if (isPickedTitle) emptyList() else result.candidates,
                         subdlError = null,
                         isUsingSessionOverride = sessionQueryOverride != null
                     )
@@ -1148,7 +1150,7 @@ class DetailViewModel(
                     _uiState.value = _uiState.value.copy(
                         isSearchingSubdl = false,
                         subdlSubtitles = emptyList(),
-                        subdlCandidates = result.candidates,
+                        subdlCandidates = if (isPickedTitle) emptyList() else result.candidates,
                         subdlError = null,
                         isUsingSessionOverride = sessionQueryOverride != null
                     )
