@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -78,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.idlix.data.local.PlayerAppearanceStore
+import com.idlix.data.local.PlayerSettingsStore
 import com.idlix.data.model.PlayerAppearancePresets
 import com.idlix.data.model.SubdlItem
 import com.idlix.data.model.SubdlQuery
@@ -85,7 +87,9 @@ import com.idlix.data.model.SubdlSearchResult
 import com.idlix.data.model.SubdlSubtitle
 import com.idlix.data.model.SubtitleSize
 import com.idlix.data.model.SubtitleTrack
+import com.idlix.data.player.SubtitleDelay
 import com.idlix.mobile.R
+import com.idlix.mobile.player.ExternalSubtitleImporter
 import com.idlix.mobile.ui.screens.settings.ColorPickerSheet
 import com.idlix.mobile.ui.screens.settings.MobileColorSwatch
 import com.idlix.mobile.ui.theme.BackgroundDark
@@ -121,6 +125,13 @@ fun SubtitleModalBottomSheet(
     manualEpisode: String = "",
     isUsingSessionOverride: Boolean = false,
     isSeries: Boolean = false,
+    externalSubtitleError: ExternalSubtitleImporter.ImportError? = null,
+    isImportingExternalSubtitle: Boolean = false,
+    hasExternalSubtitle: Boolean = false,
+    externalSubtitleSaved: Boolean? = null,
+    onLoadExternalSubtitle: () -> Unit = {},
+    onSaveExternalSubtitleToVideos: () -> Unit = {},
+    onClearExternalSubtitleError: () -> Unit = {},
     onToggleSubtitle: () -> Unit,
     onSelectTrack: (SubtitleTrack?) -> Unit,
     onSelectSubdl: (SubdlSubtitle) -> Unit,
@@ -145,6 +156,7 @@ fun SubtitleModalBottomSheet(
 
     val appearance by PlayerAppearanceStore.appearance.collectAsState()
     val recentColors by PlayerAppearanceStore.recentCustomColors.collectAsState()
+    val subtitleDelayMs by PlayerSettingsStore.subtitleDelayMs.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
 
     ModalBottomSheet(
@@ -422,6 +434,14 @@ fun SubtitleModalBottomSheet(
                             .heightIn(max = 380.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        item {
+                            SubtitleDelaySection(delayMs = subtitleDelayMs)
+                            HorizontalDivider(
+                                modifier = Modifier.padding(top = 10.dp),
+                                color = Color.White.copy(alpha = 0.08f)
+                            )
+                        }
+
                         // Off Option
                         item {
                             val isOffSelected = !isSubtitleEnabled || selectedSubtitle == null
@@ -594,6 +614,18 @@ fun SubtitleModalBottomSheet(
                                     onClick = { onSelectSubdl(subdl) }
                                 )
                             }
+                        }
+
+                        item {
+                            ExternalSubtitleSection(
+                                isImporting = isImportingExternalSubtitle,
+                                error = externalSubtitleError,
+                                hasExternalSubtitle = hasExternalSubtitle,
+                                savedToVideos = externalSubtitleSaved,
+                                onLoad = onLoadExternalSubtitle,
+                                onSaveToVideos = onSaveExternalSubtitleToVideos,
+                                onClearError = onClearExternalSubtitleError
+                            )
                         }
                     }
                 }
@@ -820,6 +852,231 @@ fun SubtitleModalBottomSheet(
         },
         onDismiss = { activePicker = ModalActivePicker.NONE }
     )
+}
+
+@Composable
+private fun SubtitleDelaySection(delayMs: Long) {
+    var delayText by remember(delayMs) { mutableStateOf(delayMs.toString()) }
+    var showError by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.subtitle_delay),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextSecondary
+            )
+            Text(
+                text = SubtitleDelay.format(delayMs),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (delayMs == 0L) TextMuted else IdlixRed
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(
+                onClick = {
+                    showError = false
+                    PlayerSettingsStore.setSubtitleDelayMs(SubtitleDelay.stepEarlier(delayMs))
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.subtitle_delay_earlier), fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = {
+                    showError = false
+                    PlayerSettingsStore.setSubtitleDelayMs(SubtitleDelay.stepLater(delayMs))
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.subtitle_delay_later), fontSize = 12.sp)
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = delayText,
+                onValueChange = {
+                    delayText = it
+                    showError = false
+                },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.subtitle_delay_hint),
+                        color = TextDim,
+                        fontSize = 12.sp
+                    )
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = showError,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = SurfaceVariantDark,
+                    unfocusedContainerColor = SurfaceVariantDark,
+                    focusedBorderColor = IdlixRed,
+                    unfocusedBorderColor = SurfaceVariantDark,
+                    focusedTextColor = TextWhite,
+                    unfocusedTextColor = TextWhite
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    val parsed = SubtitleDelay.parse(delayText)
+                    if (parsed == null) {
+                        showError = true
+                    } else {
+                        PlayerSettingsStore.setSubtitleDelayMs(parsed)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                modifier = Modifier.height(48.dp)
+            ) {
+                Text(text = stringResource(R.string.apply), fontSize = 13.sp)
+            }
+        }
+
+        if (showError) {
+            Text(
+                text = stringResource(R.string.subtitle_delay_invalid),
+                color = IdlixRed,
+                fontSize = 12.sp
+            )
+        }
+
+        TextButton(
+            onClick = { PlayerSettingsStore.setSubtitleDelayMs(SubtitleDelay.DEFAULT_DELAY_MS) },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextDim)
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(stringResource(R.string.subtitle_delay_reset), color = TextDim, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ExternalSubtitleSection(
+    isImporting: Boolean,
+    error: ExternalSubtitleImporter.ImportError?,
+    hasExternalSubtitle: Boolean,
+    savedToVideos: Boolean?,
+    onLoad: () -> Unit,
+    onSaveToVideos: () -> Unit,
+    onClearError: () -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 10.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.external_subtitle),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextSecondary
+        )
+
+        OutlinedButton(
+            onClick = onLoad,
+            enabled = !isImporting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            if (isImporting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = IdlixRed,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.importing_subtitle), fontSize = 13.sp)
+            } else {
+                Text(stringResource(R.string.load_subtitle_from_device), fontSize = 13.sp)
+            }
+        }
+
+        if (error != null) {
+            val errorMsg = when (error) {
+                ExternalSubtitleImporter.ImportError.TOO_LARGE ->
+                    stringResource(R.string.external_subtitle_too_large)
+                ExternalSubtitleImporter.ImportError.UNSUPPORTED_FORMAT ->
+                    stringResource(R.string.external_subtitle_unsupported)
+                ExternalSubtitleImporter.ImportError.UNREADABLE ->
+                    stringResource(R.string.external_subtitle_unreadable)
+                ExternalSubtitleImporter.ImportError.INVALID_CONTENT ->
+                    stringResource(R.string.external_subtitle_invalid)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0x22E50914), RoundedCornerShape(8.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = IdlixRed, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = errorMsg, color = IdlixRed, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClearError, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = null, tint = TextMuted, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+
+        if (hasExternalSubtitle) {
+            OutlinedButton(
+                onClick = onSaveToVideos,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(stringResource(R.string.save_subtitle_to_videos), fontSize = 13.sp)
+            }
+            when (savedToVideos) {
+                true -> Text(
+                    text = stringResource(R.string.subtitle_saved_to_videos),
+                    color = IdlixRed,
+                    fontSize = 12.sp
+                )
+                false -> Text(
+                    text = stringResource(R.string.subtitle_save_failed),
+                    color = IdlixRed,
+                    fontSize = 12.sp
+                )
+                null -> {}
+            }
+        }
+    }
 }
 
 @Composable

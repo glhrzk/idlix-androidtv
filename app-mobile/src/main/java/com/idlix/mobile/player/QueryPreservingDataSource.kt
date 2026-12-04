@@ -2,6 +2,7 @@ package com.idlix.mobile.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -14,8 +15,11 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.text.TextRenderer
 import com.idlix.data.model.SubtitleTrack
 
 @OptIn(UnstableApi::class)
@@ -125,7 +129,26 @@ object MediaSourceHelper {
             .createMediaSource(mediaItemBuilder.build())
     }
 
-    fun createRenderersFactory(context: Context): DefaultRenderersFactory {
-        return DefaultRenderersFactory(context)
+    fun createRenderersFactory(
+        context: Context,
+        subtitleDelayUs: () -> Long = { 0L }
+    ): DefaultRenderersFactory {
+        return object : DefaultRenderersFactory(context) {
+            override fun buildTextRenderers(
+                context: Context,
+                output: TextOutput,
+                outputLooper: Looper,
+                extensionRendererMode: Int,
+                out: ArrayList<Renderer>
+            ) {
+                val renderer = TextRenderer(
+                    output,
+                    outputLooper,
+                    OffsetSubtitleDecoderFactory(subtitleDelayUs)
+                )
+                renderer.experimentalSetLegacyDecodingEnabled(true)
+                out.add(renderer)
+            }
+        }
     }
 }

@@ -23,6 +23,7 @@ import com.idlix.data.util.SubdlTitleCleaner
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
+import com.idlix.mobile.player.ExternalSubtitleImporter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +81,11 @@ data class DetailUiState(
     // Next Episode Auto-Prompt
     val nextEpisode: NextEpisodeInfo? = null,
     val isNextEpisodeDismissed: Boolean = false,
+
+    val externalSubtitleError: ExternalSubtitleImporter.ImportError? = null,
+    val isImportingExternalSubtitle: Boolean = false,
+    val hasExternalSubtitle: Boolean = false,
+    val externalSubtitleSaved: Boolean? = null,
 
     // Offline Downloads (Mobile Only)
     val downloadsByContentId: Map<String, OfflineDownloadItem> = emptyMap(),
@@ -1000,8 +1006,58 @@ class DetailViewModel(
         _uiState.value = _uiState.value.copy(
             isSubtitlePickerVisible = false,
             isManualSearchOpen = false,
-            isAppearancePanelOpen = false
+            isAppearancePanelOpen = false,
+            externalSubtitleSaved = null
         )
+    }
+
+    fun clearExternalSubtitleError() {
+        _uiState.value = _uiState.value.copy(externalSubtitleError = null)
+    }
+
+    private var lastExternalSubtitleFile: File? = null
+
+    fun importExternalSubtitle(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isImportingExternalSubtitle = true,
+                externalSubtitleError = null,
+                externalSubtitleSaved = null
+            )
+            when (val result = ExternalSubtitleImporter.import(getApplication<Application>().applicationContext, uri)) {
+                is ExternalSubtitleImporter.ImportResult.Success -> {
+                    lastExternalSubtitleFile = result.file
+                    val currentStream = _uiState.value.resolvedStream
+                    if (currentStream != null) {
+                        val updatedSubs = currentStream.subtitles.toMutableList()
+                        updatedSubs.removeAll { it.path == result.track.path }
+                        updatedSubs.add(0, result.track)
+                        _uiState.value = _uiState.value.copy(
+                            resolvedStream = currentStream.copy(subtitles = updatedSubs),
+                            selectedSubtitle = result.track,
+                            isSubtitleEnabled = true,
+                            isSubtitlePickerVisible = false,
+                            hasExternalSubtitle = true
+                        )
+                    }
+                }
+                is ExternalSubtitleImporter.ImportResult.Failure -> {
+                    _uiState.value = _uiState.value.copy(externalSubtitleError = result.error)
+                }
+            }
+            _uiState.value = _uiState.value.copy(isImportingExternalSubtitle = false)
+        }
+    }
+
+    fun saveExternalSubtitleToVideos() {
+        val file = lastExternalSubtitleFile ?: return
+        viewModelScope.launch {
+            val saved = ExternalSubtitleImporter.saveToVideos(
+                getApplication<Application>().applicationContext,
+                file
+            )
+            _uiState.value = _uiState.value.copy(externalSubtitleSaved = saved)
+        }
     }
 
     fun searchSubdlSubtitles(queryOverride: SubdlQuery? = null) {

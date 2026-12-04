@@ -830,6 +830,14 @@ fun DetailScreen(
             }
         }
 
+        val externalSubtitleLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                viewModel.importExternalSubtitle(uri)
+            }
+        }
+
         // Subtitle Picker Modal Bottom Sheet
         SubtitleModalBottomSheet(
             isVisible = uiState.isSubtitlePickerVisible,
@@ -848,6 +856,15 @@ fun DetailScreen(
             manualEpisode = uiState.manualEpisode,
             isUsingSessionOverride = uiState.isUsingSessionOverride,
             isSeries = uiState.series != null,
+            externalSubtitleError = uiState.externalSubtitleError,
+            isImportingExternalSubtitle = uiState.isImportingExternalSubtitle,
+            hasExternalSubtitle = uiState.hasExternalSubtitle,
+            externalSubtitleSaved = uiState.externalSubtitleSaved,
+            onLoadExternalSubtitle = {
+                externalSubtitleLauncher.launch(arrayOf("*/*"))
+            },
+            onSaveExternalSubtitleToVideos = { viewModel.saveExternalSubtitleToVideos() },
+            onClearExternalSubtitleError = { viewModel.clearExternalSubtitleError() },
             onToggleSubtitle = { viewModel.toggleSubtitle() },
             onSelectTrack = { viewModel.selectSubtitleTrack(it) },
             onSelectSubdl = { viewModel.selectSubdlSubtitle(it) {} },
