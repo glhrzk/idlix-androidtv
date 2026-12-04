@@ -489,7 +489,7 @@ fun SubtitleModalBottomSheet(
                                     // Manual Search Icon Button
                                     IconButton(
                                         onClick = onOpenManualSearch,
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
@@ -503,7 +503,7 @@ fun SubtitleModalBottomSheet(
                                     if (!isSearchingSubdl) {
                                         IconButton(
                                             onClick = onSearchSubdl,
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(48.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
