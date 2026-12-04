@@ -355,6 +355,27 @@ fun SubtitleModalBottomSheet(
                             }
                         }
                     }
+                } else if (isSearchingSubdl && subdlCandidates.isEmpty() && subdlSubtitles.isEmpty()) {
+                    // Search in flight on first open: show loading instead of the tracks view
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = IdlixRed,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.searching_subdl),
+                            fontSize = 13.sp,
+                            color = TextMuted
+                        )
+                    }
                 } else if (subdlCandidates.isNotEmpty()) {
                     // Candidate Picker View
                     Column(

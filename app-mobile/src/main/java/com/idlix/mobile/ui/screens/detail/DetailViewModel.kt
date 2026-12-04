@@ -1037,12 +1037,16 @@ class DetailViewModel(
     private var subdlSearchJob: Job? = null
 
     fun openSubtitlePicker() {
+        val willSearch = _uiState.value.subdlSubtitles.isEmpty()
+            && !_uiState.value.isSearchingSubdl
+            && (sessionQueryOverride != null || currentContentTitle.isNotBlank())
         _uiState.value = _uiState.value.copy(
             isSubtitlePickerVisible = true,
             isManualSearchOpen = false,
-            isAppearancePanelOpen = false
+            isAppearancePanelOpen = false,
+            isSearchingSubdl = _uiState.value.isSearchingSubdl || willSearch
         )
-        if (_uiState.value.subdlSubtitles.isEmpty() && !_uiState.value.isSearchingSubdl) {
+        if (willSearch) {
             searchSubdlSubtitles()
         }
     }
