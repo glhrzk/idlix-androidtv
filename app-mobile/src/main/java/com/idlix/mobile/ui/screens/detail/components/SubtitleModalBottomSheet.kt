@@ -227,6 +227,12 @@ fun SubtitleModalBottomSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             if (selectedTab == 0) {
+                SubtitleDelaySection(delayMs = subtitleDelayMs)
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    color = Color.White.copy(alpha = 0.08f)
+                )
+
                 if (isManualSearchOpen) {
                     // Manual Title Search Form
                     Column(
@@ -455,14 +461,6 @@ fun SubtitleModalBottomSheet(
                             .heightIn(max = 380.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        item {
-                            SubtitleDelaySection(delayMs = subtitleDelayMs)
-                            HorizontalDivider(
-                                modifier = Modifier.padding(top = 10.dp),
-                                color = Color.White.copy(alpha = 0.08f)
-                            )
-                        }
-
                         // Off Option
                         item {
                             val isOffSelected = !isSubtitleEnabled || selectedSubtitle == null
